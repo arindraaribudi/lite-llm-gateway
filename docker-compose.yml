@@ -26,5 +26,16 @@ services:
     restart: unless-stopped
     mem_limit: 64m
 
+  webui:
+    image: nginx:latest
+    ports:
+      - "3000:80"
+    volumes:
+      - ./webui:/usr/share/nginx/html:ro
+    depends_on:
+      - gateway
+    restart: unless-stopped
+    mem_limit: 64m
+
 volumes:
   logs:
