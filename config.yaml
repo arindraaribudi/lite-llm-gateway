@@ -12,7 +12,22 @@ models:
   - model_name: llama3
     litellm_params:
       model: ollama/llama3
-      api_base: http://ollama-host:11434
+      api_base: http://ollama:11434
+
+  - model_name: kimi
+    litellm_params:
+      model: ollama/kimi-k2.6:cloud
+      api_base: http://ollama:11434
+
+  - model_name: minimax
+    litellm_params:
+      model: ollama/minimax-m2.7:cloud
+      api_base: http://ollama:11434
+
+  - model_name: glm
+    litellm_params:
+      model: ollama/glm-4.7:cloud
+      api_base: http://ollama:11434
 
   - model_name: default
     litellm_params:

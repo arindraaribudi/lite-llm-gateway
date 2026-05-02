@@ -37,5 +37,20 @@ services:
     restart: unless-stopped
     mem_limit: 64m
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+      - ./ollama_auth:/root/.config/ollama:ro
+    environment:
+      OLLAMA_MODELS: /root/.ollama/models
+    restart: unless-stopped
+    mem_limit: 4g
+    profiles:
+      - with-ollama
+
 volumes:
   logs:
+  ollama_data:
