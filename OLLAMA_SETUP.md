@@ -4,71 +4,24 @@ This guide explains how to set up Ollama with the Lite LLM Gateway to use cloud-
 
 ## Supported Models
 
-The gateway now supports three cloud-based Ollama models:
+The gateway supports three free, open-source Ollama models:
 
-1. **Kimi** (`kimi-k2.6:cloud`) - Fast reasoning model
-2. **MiniMax** (`minimax-m2.7:cloud`) - Efficient multimodal model
-3. **GLM** (`glm-4.7:cloud`) - General-purpose language model
+1. **Mistral** (`mistral`) - Fast and efficient 7B model
+2. **Neural-Chat** (`neural-chat`) - Fine-tuned for conversations
+3. **Dolphin-Mixtral** (`dolphin-mixtral`) - Mixture-of-Experts model with better reasoning
+
+**Note:** These are free, open-source models that don't require authentication. If you prefer cloud-based models (kimi, minimax, glm), you'll need an Ollama subscription.
 
 ## Prerequisites
 
 - Docker and Docker Compose
-- Ollama account with API access
-- Authentication token from Ollama
+- Ollama installed locally (or will be pulled in Docker)
 
-## Step 1: Get Your Ollama Authentication Token
+## Step 1: No Authentication Required
 
-### Option A: Using Ollama CLI (Recommended)
+Free, open-source models don't require authentication, so you can skip the login step and proceed directly to starting the services.
 
-```bash
-# First, install Ollama if you haven't already
-# https://ollama.ai
-
-# Login to your Ollama account
-ollama login
-
-# This will prompt you to enter your username and password
-# The auth token will be stored in ~/.ollama/auth.json
-```
-
-### Option B: Manual Token Setup
-
-If you already have an authentication token:
-
-1. Get your token from [Ollama API](https://ollama.ai/account/api)
-2. Create the auth file (see Step 2 below)
-
-## Step 2: Configure Authentication
-
-### Create Auth Directory
-
-```bash
-mkdir -p ./ollama_auth
-```
-
-### Copy Auth Token to Docker
-
-After logging in with `ollama login`, your token is stored in `~/.ollama/auth.json`.
-
-**Copy it to the gateway directory:**
-
-```bash
-# On macOS/Linux
-cp ~/.ollama/auth.json ./ollama_auth/
-
-# Or manually create it with your token
-cat > ./ollama_auth/config.json << 'EOF'
-{
-  "apis": {
-    "ollama.ai": {
-      "token": "your-token-here"
-    }
-  }
-}
-EOF
-```
-
-## Step 3: Start the Services with Ollama
+## Step 2: Start the Services with Ollama
 
 ```bash
 # Start with Ollama enabled
@@ -78,7 +31,7 @@ docker-compose --profile with-ollama up -d
 docker-compose up -d
 ```
 
-## Step 4: Verify Ollama is Running
+## Step 3: Verify Ollama is Running
 
 ```bash
 # Check container status
@@ -91,27 +44,27 @@ curl http://localhost:11434/api/tags
 docker-compose exec gateway curl http://ollama:11434/api/tags
 ```
 
-## Step 5: Pull Models into Ollama
+## Step 4: Pull Models into Ollama
 
-Once Ollama container is running with authentication, pull the models:
+Once Ollama container is running, pull the free models:
 
 ```bash
-# Pull the three cloud models
-docker-compose exec ollama ollama pull kimi-k2.6:cloud
-docker-compose exec ollama ollama pull minimax-m2.7:cloud
-docker-compose exec ollama ollama pull glm-4.7:cloud
+# Pull all three free models
+docker-compose exec ollama ollama pull mistral
+docker-compose exec ollama ollama pull neural-chat
+docker-compose exec ollama ollama pull dolphin-mixtral
 
 # Or pull individual models
-docker-compose exec ollama ollama pull kimi-k2.6:cloud
+docker-compose exec ollama ollama pull mistral
 ```
 
-**Note:** The first pull will take some time as it downloads the models.
+**Note:** The first pull will take some time as it downloads the models (typically 4-7 GB each).
 
-## Step 6: Test with Web UI
+## Step 5: Test with Web UI
 
 1. Open http://localhost:3000
 2. Paste a valid JWT token
-3. Select one of the Ollama models (kimi, minimax, or glm)
+3. Select one of the Ollama models (mistral, neural-chat, or dolphin-mixtral)
 4. Send a message
 
 ## Configuration Reference
@@ -122,28 +75,27 @@ The Ollama service is configured with:
 
 - **Port:** 11434 (standard Ollama port)
 - **Volume:** `ollama_data` for model storage
-- **Auth:** `./ollama_auth` directory mounted read-only
 - **Memory:** 4GB (adjustable based on your system)
 - **Profile:** `with-ollama` (optional - use `--profile with-ollama` to enable)
 
 ### config.yaml
 
-Three models are now configured:
+Three free models are now configured:
 
 ```yaml
-- model_name: kimi
+- model_name: mistral
   litellm_params:
-    model: ollama/kimi-k2.6:cloud
+    model: ollama/mistral
     api_base: http://ollama:11434
 
-- model_name: minimax
+- model_name: neural-chat
   litellm_params:
-    model: ollama/minimax-m2.7:cloud
+    model: ollama/neural-chat
     api_base: http://ollama:11434
 
-- model_name: glm
+- model_name: dolphin-mixtral
   litellm_params:
-    model: ollama/glm-4.7:cloud
+    model: ollama/dolphin-mixtral
     api_base: http://ollama:11434
 ```
 
@@ -162,20 +114,6 @@ docker-compose logs ollama
 docker-compose restart ollama
 ```
 
-### Authentication failures
-
-```bash
-# Check auth file exists and is readable
-ls -la ./ollama_auth/
-
-# View Ollama auth logs
-docker-compose logs ollama | grep -i auth
-
-# Re-login and copy token
-ollama login
-cp ~/.ollama/auth.json ./ollama_auth/
-```
-
 ### Model not found
 
 ```bash
@@ -183,19 +121,36 @@ cp ~/.ollama/auth.json ./ollama_auth/
 docker-compose exec ollama ollama list
 
 # Pull a model manually
-docker-compose exec ollama ollama pull kimi-k2.6:cloud
+docker-compose exec ollama ollama pull mistral
 
 # Check model status
-docker-compose exec ollama ollama show kimi-k2.6:cloud
+docker-compose exec ollama ollama show mistral
 ```
 
-### Rate limiting issues
+### Model download stuck
 
-If you hit rate limits with Ollama API:
+If a model pull seems to hang:
 
-1. Check your Ollama API quota
-2. Verify your authentication token is valid
-3. Wait before retrying requests
+```bash
+# Check Ollama logs for download progress
+docker-compose logs -f ollama
+
+# Restart and retry
+docker-compose restart ollama
+docker-compose exec ollama ollama pull mistral
+```
+
+### Out of disk space
+
+Models can be large (4-7 GB each). Ensure you have sufficient disk space:
+
+```bash
+# Check available space
+df -h
+
+# Remove unused models to free space
+docker-compose exec ollama ollama rm mistral
+```
 
 ## Performance Tuning
 
@@ -251,24 +206,45 @@ Configure additional providers in `config.yaml` and add credentials to `.env`.
 
 ⚠️ **Important:**
 
-1. Never commit `./ollama_auth/` to version control
-2. Keep your Ollama token private - store it only in `./ollama_auth/`
-3. Use `.env` for sensitive environment variables
-4. Regenerate tokens if they're accidentally exposed
+1. Free models don't require authentication, but if you upgrade to cloud models later:
+   - Never commit `./ollama_auth/` to version control
+   - Keep your Ollama token private - store it only in `./ollama_auth/`
+2. Use `.env` for sensitive environment variables (API keys for OpenAI, Anthropic, etc.)
+3. Regenerate tokens if they're accidentally exposed
 
 ```bash
-# Add to .gitignore
+# Already protected in .gitignore:
 echo "ollama_auth/" >> .gitignore
 echo ".env" >> .gitignore
 ```
 
 ## Next Steps
 
-1. Set up Ollama authentication as described above
-2. Start services with `docker-compose --profile with-ollama up`
-3. Test models through the web UI
-4. Monitor logs for any issues
+1. Start services with `docker-compose --profile with-ollama up`
+2. Pull models: `docker-compose exec ollama ollama pull mistral`
+3. Test models through the web UI at http://localhost:3000
+4. Monitor logs for any issues: `docker-compose logs -f ollama`
 5. Adjust resource limits based on performance
+
+## Upgrading to Cloud Models
+
+If you later want to use cloud-based models (kimi, minimax, glm):
+
+1. Get an Ollama subscription at https://ollama.com/upgrade
+2. Copy your authentication setup:
+   ```bash
+   cat > ./ollama_auth/config.json << 'EOF'
+   {
+     "apis": {
+       "ollama.ai": {
+         "token": "your-api-token-here"
+       }
+     }
+   }
+   EOF
+   ```
+3. Update `config.yaml` to use cloud models
+4. Restart: `docker-compose restart gateway ollama`
 
 For more information, visit:
 - [Ollama Documentation](https://ollama.ai)
