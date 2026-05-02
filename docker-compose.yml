@@ -1,0 +1,30 @@
+version: "3.9"
+
+services:
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - logs:/data/logs
+    env_file: .env
+    depends_on:
+      keydb:
+        condition: service_started
+    restart: unless-stopped
+    mem_limit: 512m
+
+  keydb:
+    image: eqalpha/keydb:latest
+    command: >
+      keydb-server
+      --maxmemory 32mb
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    restart: unless-stopped
+    mem_limit: 64m
+
+volumes:
+  logs:
