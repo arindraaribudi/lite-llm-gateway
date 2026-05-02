@@ -152,3 +152,20 @@ def test_env_api_key_is_resolved(client, monkeypatch):
             "messages": [{"role": "user", "content": "hi"}],
         })
     assert captured.get("api_key") == "sk-actual-key"
+
+
+def test_health_endpoint_no_auth(tmp_path, monkeypatch):
+    """Health endpoint must work without any Authorization header."""
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("models: []\n")
+    monkeypatch.setenv("CONFIG_PATH", str(cfg))
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+    from app.main import app
+    from fastapi.testclient import TestClient
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        resp = c.get("/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
