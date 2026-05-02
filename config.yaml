@@ -14,19 +14,19 @@ models:
       model: ollama/llama3
       api_base: http://ollama:11434
 
-  - model_name: kimi
+  - model_name: mistral
     litellm_params:
-      model: ollama/kimi-k2.6:cloud
+      model: ollama/mistral
       api_base: http://ollama:11434
 
-  - model_name: minimax
+  - model_name: neural-chat
     litellm_params:
-      model: ollama/minimax-m2.7:cloud
+      model: ollama/neural-chat
       api_base: http://ollama:11434
 
-  - model_name: glm
+  - model_name: dolphin-mixtral
     litellm_params:
-      model: ollama/glm-4.7:cloud
+      model: ollama/dolphin-mixtral
       api_base: http://ollama:11434
 
   - model_name: default
