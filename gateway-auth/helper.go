@@ -10,12 +10,9 @@ import (
 // runHelper is the entry point for the "helper" subcommand.
 // Claude Code calls this binary when the apiKeyHelper TTL expires.
 // Prints the JWT to stdout on success; returns an error on failure.
+// If no valid session exists, it automatically initiates a browser login
+// using the env vars injected by Claude Code from ~/.claude/settings.json.
 func runHelper() error {
-	clientID := os.Getenv("GATEWAY_CLIENT_ID")
-	if clientID == "" {
-		return fmt.Errorf("not configured — run: gateway-auth login")
-	}
-
 	tokenType := os.Getenv("GATEWAY_TOKEN_TYPE")
 	if tokenType == "" {
 		tokenType = "access_token"
@@ -26,7 +23,7 @@ func runHelper() error {
 		// No token store — attempt auto-login using env vars from ~/.claude/settings.json.
 		if loginErr := loginFromEnv(); loginErr != nil {
 			appendErrorLog(fmt.Sprintf("auto-login failed: %v", loginErr))
-			return fmt.Errorf("login required — run: gateway-auth login")
+			return fmt.Errorf("not configured — add GATEWAY_ISSUER_URL, GATEWAY_CLIENT_ID, ANTHROPIC_BASE_URL to ~/.claude/settings.json env block")
 		}
 		ts, err = LoadTokenStore()
 		if err != nil {
@@ -41,17 +38,18 @@ func runHelper() error {
 	}
 
 	// Refresh the token.
+	clientID := os.Getenv("GATEWAY_CLIENT_ID")
 	newTR, err := refreshTokenGrant(ts.TokenEndpoint, clientID, ts.RefreshToken)
 	if err != nil {
 		appendErrorLog(fmt.Sprintf("refresh failed: %v", err))
 		// Refresh token invalid — attempt auto-login to get a fresh session.
 		if loginErr := loginFromEnv(); loginErr != nil {
 			appendErrorLog(fmt.Sprintf("auto-login after refresh failure: %v", loginErr))
-			return fmt.Errorf("session expired — run: gateway-auth login")
+			return fmt.Errorf("session expired — re-login required")
 		}
 		ts, err = LoadTokenStore()
 		if err != nil {
-			return fmt.Errorf("session expired — run: gateway-auth login")
+			return fmt.Errorf("session expired — re-login required")
 		}
 		return printToken(ts, tokenType)
 	}

@@ -120,34 +120,43 @@ func TestHelperExpiredTokenRefreshes(t *testing.T) {
 }
 
 func TestHelperMissingStore(t *testing.T) {
+	// No token store and no OIDC env vars → auto-login fails → config error.
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
 	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_ISSUER_URL", "")
+	t.Setenv("ANTHROPIC_BASE_URL", "")
 
 	err := runHelper()
 	if err == nil {
-		t.Fatal("expected error for missing store")
+		t.Fatal("expected error for missing store and config")
 	}
-	if !strings.Contains(err.Error(), "gateway-auth login") {
-		t.Errorf("expected error to mention 'gateway-auth login', got: %v", err)
+	if !strings.Contains(err.Error(), "GATEWAY_ISSUER_URL") {
+		t.Errorf("expected error to mention GATEWAY_ISSUER_URL, got: %v", err)
 	}
 }
 
 func TestHelperMissingClientID(t *testing.T) {
+	// Without GATEWAY_CLIENT_ID (or any OIDC env vars), auto-login fails with a config error.
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "") // unset
+	t.Setenv("GATEWAY_CLIENT_ID", "")
+	t.Setenv("GATEWAY_ISSUER_URL", "")
+	t.Setenv("ANTHROPIC_BASE_URL", "")
 
 	err := runHelper()
 	if err == nil {
-		t.Fatal("expected error for missing GATEWAY_CLIENT_ID")
+		t.Fatal("expected error when not configured")
 	}
-	if !strings.Contains(err.Error(), "gateway-auth login") {
-		t.Errorf("expected mention of 'gateway-auth login', got: %v", err)
+	if !strings.Contains(err.Error(), "GATEWAY_ISSUER_URL") {
+		t.Errorf("expected mention of GATEWAY_ISSUER_URL, got: %v", err)
 	}
 }
 
 func TestHelperRefreshFails(t *testing.T) {
+	// Refresh fails and no OIDC env vars → auto-login fails → error.
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
 	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_ISSUER_URL", "")
+	t.Setenv("ANTHROPIC_BASE_URL", "")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid_grant"}`, 400)
@@ -166,8 +175,8 @@ func TestHelperRefreshFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when refresh fails")
 	}
-	if !strings.Contains(err.Error(), "gateway-auth login") {
-		t.Errorf("expected 'gateway-auth login' in error, got: %v", err)
+	if !strings.Contains(err.Error(), "re-login") {
+		t.Errorf("expected 're-login' in error, got: %v", err)
 	}
 }
 
