@@ -15,6 +15,10 @@ import (
 	"github.com/pkg/browser"
 )
 
+// browserOpen is the function used to open the OIDC authorization URL.
+// Overridable in tests to simulate browser interaction without a real browser.
+var browserOpen = browser.OpenURL
+
 // LoginConfig holds the parameters for the login flow.
 type LoginConfig struct {
 	IssuerURL  string
@@ -52,8 +56,8 @@ func runLogin(cfg *LoginConfig) error {
 	redirectURI := fmt.Sprintf("http://localhost:%d/callback", cfg.Port)
 	authURL := buildAuthURL(discovery.AuthorizationEndpoint, cfg.ClientID, redirectURI, codeChallenge, state)
 
-	fmt.Printf("Opening browser for login...\nIf nothing opens, visit:\n%s\n\n", authURL)
-	if err := browser.OpenURL(authURL); err != nil {
+	fmt.Fprintf(os.Stderr, "Opening browser for login...\nIf nothing opens, visit:\n%s\n\n", authURL)
+	if err := browserOpen(authURL); err != nil {
 		// Non-fatal: user can open manually.
 		fmt.Fprintf(os.Stderr, "Could not open browser automatically: %v\n", err)
 	}
@@ -94,7 +98,7 @@ func runLogin(cfg *LoginConfig) error {
 		return fmt.Errorf("could not update Claude settings: %w", err)
 	}
 
-	fmt.Printf("Login successful. Claude Code is now configured to use %s.\n", cfg.GatewayURL)
+	fmt.Fprintf(os.Stderr, "Login successful. Claude Code is now configured to use %s.\n", cfg.GatewayURL)
 	return nil
 }
 

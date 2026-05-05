@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -167,6 +168,83 @@ func TestHelperRefreshFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "gateway-auth login") {
 		t.Errorf("expected 'gateway-auth login' in error, got: %v", err)
+	}
+}
+
+func TestLoginFromEnvMissingConfig(t *testing.T) {
+	t.Setenv("GATEWAY_ISSUER_URL", "")
+	t.Setenv("ANTHROPIC_BASE_URL", "")
+	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+
+	err := loginFromEnv()
+	if err == nil {
+		t.Fatal("expected error when GATEWAY_ISSUER_URL unset")
+	}
+	if !strings.Contains(err.Error(), "GATEWAY_ISSUER_URL") {
+		t.Errorf("expected error to mention GATEWAY_ISSUER_URL, got: %v", err)
+	}
+}
+
+func TestHelperAutoLoginOnMissingStore(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GATEWAY_AUTH_HOME", dir)
+	t.Setenv("CLAUDE_HOME", dir)
+	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_TOKEN_TYPE", "access_token")
+	const callbackPort = 29876
+	t.Setenv("GATEWAY_REDIRECT_PORT", fmt.Sprintf("%d", callbackPort))
+
+	// Mock token endpoint.
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(TokenResponse{
+			AccessToken:  "auto-login-token",
+			RefreshToken: "rt-auto",
+			ExpiresIn:    3600,
+		})
+	}))
+	defer tokenSrv.Close()
+
+	// Mock OIDC discovery server.
+	var issuerURL string
+	discoverySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{
+			"authorization_endpoint": issuerURL + "/authorize",
+			"token_endpoint":         tokenSrv.URL,
+		})
+	}))
+	issuerURL = discoverySrv.URL
+	defer discoverySrv.Close()
+
+	t.Setenv("GATEWAY_ISSUER_URL", issuerURL)
+	t.Setenv("ANTHROPIC_BASE_URL", "http://gateway:8000")
+
+	// Override browserOpen: parse state from auth URL, hit callback after server binds.
+	orig := browserOpen
+	browserOpen = func(authURL string) error {
+		u, err := url.Parse(authURL)
+		if err != nil {
+			return err
+		}
+		state := u.Query().Get("state")
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			http.Get(fmt.Sprintf("http://localhost:%d/callback?code=test-code&state=%s", callbackPort, state))
+		}()
+		return nil
+	}
+	defer func() { browserOpen = orig }()
+
+	var printed string
+	var runErr error
+	printed = captureStdout(func() {
+		runErr = runHelper()
+	})
+
+	if runErr != nil {
+		t.Fatalf("runHelper returned error: %v", runErr)
+	}
+	if printed != "auto-login-token" {
+		t.Errorf("expected 'auto-login-token', got %q", printed)
 	}
 }
 

@@ -23,7 +23,16 @@ func runHelper() error {
 
 	ts, err := LoadTokenStore()
 	if err != nil {
-		return fmt.Errorf("not logged in — run: gateway-auth login")
+		// No token store — attempt auto-login using env vars from ~/.claude/settings.json.
+		if loginErr := loginFromEnv(); loginErr != nil {
+			appendErrorLog(fmt.Sprintf("auto-login failed: %v", loginErr))
+			return fmt.Errorf("login required — run: gateway-auth login")
+		}
+		ts, err = LoadTokenStore()
+		if err != nil {
+			return fmt.Errorf("login completed but token store unreadable: %v", err)
+		}
+		return printToken(ts, tokenType)
 	}
 
 	// Token still valid with >60s buffer — print and return.
@@ -35,7 +44,16 @@ func runHelper() error {
 	newTR, err := refreshTokenGrant(ts.TokenEndpoint, clientID, ts.RefreshToken)
 	if err != nil {
 		appendErrorLog(fmt.Sprintf("refresh failed: %v", err))
-		return fmt.Errorf("session expired — run: gateway-auth login")
+		// Refresh token invalid — attempt auto-login to get a fresh session.
+		if loginErr := loginFromEnv(); loginErr != nil {
+			appendErrorLog(fmt.Sprintf("auto-login after refresh failure: %v", loginErr))
+			return fmt.Errorf("session expired — run: gateway-auth login")
+		}
+		ts, err = LoadTokenStore()
+		if err != nil {
+			return fmt.Errorf("session expired — run: gateway-auth login")
+		}
+		return printToken(ts, tokenType)
 	}
 
 	// Update the store.
@@ -69,6 +87,34 @@ func printToken(ts *TokenStore, tokenType string) error {
 	}
 	fmt.Print(tok)
 	return nil
+}
+
+// loginFromEnv initiates a browser-based OIDC login using configuration from
+// the environment variables injected by Claude Code via ~/.claude/settings.json.
+// This allows the first login to happen automatically when Claude Code starts,
+// without requiring the user to run `gateway-auth login` manually.
+func loginFromEnv() error {
+	issuerURL := os.Getenv("GATEWAY_ISSUER_URL")
+	if issuerURL == "" {
+		return fmt.Errorf("GATEWAY_ISSUER_URL not set — run: gateway-auth login")
+	}
+	gatewayURL := os.Getenv("ANTHROPIC_BASE_URL")
+	if gatewayURL == "" {
+		return fmt.Errorf("ANTHROPIC_BASE_URL not set — run: gateway-auth login")
+	}
+	clientID := os.Getenv("GATEWAY_CLIENT_ID")
+	port := 9876
+	if p := os.Getenv("GATEWAY_REDIRECT_PORT"); p != "" {
+		fmt.Sscanf(p, "%d", &port)
+	}
+	fmt.Fprintln(os.Stderr, "[gateway-auth] no valid session — starting browser login...")
+	cfg := &LoginConfig{
+		IssuerURL:  issuerURL,
+		ClientID:   clientID,
+		GatewayURL: gatewayURL,
+		Port:       port,
+	}
+	return runLogin(cfg)
 }
 
 // appendErrorLog appends a timestamped error line to ~/.config/gateway-auth/error.log.
