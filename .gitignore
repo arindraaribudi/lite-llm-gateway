@@ -57,3 +57,6 @@ data/
 
 # S3 sync
 usage-*.jsonl
+
+# Gateway Auth CLI
+gateway-auth/dist/
