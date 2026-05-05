@@ -67,7 +67,12 @@ gateway-auth/
      &code_challenge_method=S256
      &state={state}
    ```
-   Open with `open` (macOS) / `xdg-open` (Linux) / `start` (Windows).
+   Open using `github.com/pkg/browser` (pure Go, no CGO — cross-compiles without friction):
+   - macOS → `open`
+   - Linux → `xdg-open`, falls back to `x-www-browser`, `www-browser`
+   - Windows → `rundll32 url.dll,FileProtocolHandler`
+   - FreeBSD/OpenBSD → `xdg-open`
+   If the browser cannot be opened (e.g. headless server), print the URL to stdout with instructions to open it manually.
 
 5. **Local callback server** — Listen on `http://localhost:{port}/callback`. Validate `state`. On success → respond with a success HTML page. On error → respond with an error HTML page showing the specific reason and `gateway-auth login` retry instruction.
 
@@ -176,9 +181,27 @@ Error cases include: `access_denied`, `invalid_request`, state mismatch, token e
 ## Dependencies
 
 - `golang.org/x/oauth2` — token exchange and refresh_token grant
-- Standard library only for everything else: `net/http`, `crypto/rand`, `crypto/sha256`, `encoding/base64`, `os/exec`, `encoding/json`
+- `github.com/pkg/browser` — cross-platform browser open (pure Go, no CGO)
+- Standard library for everything else: `net/http`, `crypto/rand`, `crypto/sha256`, `encoding/base64`, `encoding/json`
 
 No external OIDC client library required.
+
+---
+
+## Cross-Platform Builds
+
+Go cross-compilation requires no special toolchain (CGO is not used). Build all targets from any OS:
+
+```makefile
+build-all:
+    GOOS=darwin  GOARCH=amd64 go build -o dist/gateway-auth-darwin-amd64 .
+    GOOS=darwin  GOARCH=arm64 go build -o dist/gateway-auth-darwin-arm64 .
+    GOOS=linux   GOARCH=amd64 go build -o dist/gateway-auth-linux-amd64 .
+    GOOS=linux   GOARCH=arm64 go build -o dist/gateway-auth-linux-arm64 .
+    GOOS=windows GOARCH=amd64 go build -o dist/gateway-auth-windows-amd64.exe .
+```
+
+The `Makefile` lives in `gateway-auth/Makefile`. A `build` target builds only the current platform for local development.
 
 ---
 
@@ -196,5 +219,5 @@ No external OIDC client library required.
 
 - Token revocation on logout (no `gateway-auth logout` command)
 - Multi-profile support (single active session only)
-- Windows `start` browser open (Linux/macOS only for now)
 - Scopes beyond `openid` (no custom scopes in v1)
+- Automated release publishing (e.g. goreleaser + GitHub Actions)
