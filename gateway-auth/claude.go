@@ -7,50 +7,80 @@ import (
 	"path/filepath"
 )
 
-// defaultClaudeSettingsDir returns ~/.claude (the directory that holds settings.json).
-func defaultClaudeSettingsDir() (string, error) {
+// ClaudeSettings is the parsed ~/.claude/settings.json as a generic map
+// so unknown keys are preserved on read/write.
+type ClaudeSettings map[string]interface{}
+
+// claudeSettingsPath returns ~/.claude/settings.json.
+// Set CLAUDE_HOME env var to override ~/.claude (used in tests).
+func claudeSettingsPath() (string, error) {
+	if override := os.Getenv("CLAUDE_HOME"); override != "" {
+		return filepath.Join(override, "settings.json"), nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("cannot find home dir: %w", err)
 	}
-	return filepath.Join(home, ".claude"), nil
+	return filepath.Join(home, ".claude", "settings.json"), nil
 }
 
-// writeClaudeSettings writes (or merges into) settingsDir/settings.json so that
-// Claude Code uses the gateway as its backend.
-//
-// It preserves any existing keys in the file, only patching:
-//
-//	env.ANTHROPIC_BASE_URL  → gatewayURL
-//	env.ANTHROPIC_AUTH_TOKEN → "PLACEHOLDER_REPLACED_BY_GATEWAY_AUTH"
-func writeClaudeSettings(settingsDir, gatewayURL string) error {
-	if err := os.MkdirAll(settingsDir, 0700); err != nil {
-		return fmt.Errorf("cannot create settings dir: %w", err)
+// LoadClaudeSettings reads ~/.claude/settings.json.
+// Returns an empty map if the file does not exist.
+func LoadClaudeSettings() (ClaudeSettings, error) {
+	path, err := claudeSettingsPath()
+	if err != nil {
+		return nil, err
 	}
-
-	path := filepath.Join(settingsDir, "settings.json")
-
-	// Read existing settings if present
-	settings := map[string]any{}
-	if data, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(data, &settings)
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return ClaudeSettings{}, nil
 	}
+	if err != nil {
+		return nil, fmt.Errorf("cannot read Claude settings: %w", err)
+	}
+	var s ClaudeSettings
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, fmt.Errorf("invalid settings.json: %w", err)
+	}
+	return s, nil
+}
 
-	// Merge env block
-	env, ok := settings["env"].(map[string]any)
-	if !ok {
-		env = map[string]any{}
+// MergeGatewayConfig merges gateway configuration into the settings map.
+// It preserves all existing keys it did not set.
+func MergeGatewayConfig(settings ClaudeSettings, helperPath, gatewayURL string, ttlMS int64, issuerURL, clientID string, port int) ClaudeSettings {
+	settings["apiKeyHelper"] = helperPath + " helper"
+
+	env, _ := settings["env"].(map[string]interface{})
+	if env == nil {
+		env = make(map[string]interface{})
 	}
 	env["ANTHROPIC_BASE_URL"] = gatewayURL
-	env["ANTHROPIC_AUTH_TOKEN"] = "PLACEHOLDER_REPLACED_BY_GATEWAY_AUTH"
+	env["CLAUDE_CODE_API_KEY_HELPER_TTL_MS"] = fmt.Sprintf("%d", ttlMS)
+	env["GATEWAY_ISSUER_URL"] = issuerURL
+	env["GATEWAY_CLIENT_ID"] = clientID
+	env["GATEWAY_REDIRECT_PORT"] = fmt.Sprintf("%d", port)
+	env["GATEWAY_TOKEN_TYPE"] = "access_token"
 	settings["env"] = env
 
+	return settings
+}
+
+// SaveClaudeSettings atomically writes settings to ~/.claude/settings.json.
+func SaveClaudeSettings(settings ClaudeSettings) error {
+	path, err := claudeSettingsPath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return fmt.Errorf("cannot create .claude dir: %w", err)
+	}
 	data, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
 		return fmt.Errorf("cannot marshal settings: %w", err)
 	}
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
 		return fmt.Errorf("cannot write settings: %w", err)
 	}
-	return nil
+	return os.Rename(tmp, path)
 }
