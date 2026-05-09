@@ -33,23 +33,24 @@ type callbackResult struct {
 	err   error
 }
 
-// runLogin executes the full OIDC PKCE login flow.
-func runLogin(cfg *LoginConfig) error {
+// fetchTokens executes the OIDC PKCE flow and saves tokens to the token store.
+// It does NOT touch ~/.claude/settings.json.
+func fetchTokens(cfg *LoginConfig) (*TokenResponse, error) {
 	// 1. OIDC discovery.
 	discovery, err := discoverOIDC(cfg.IssuerURL)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// 2. PKCE setup.
 	codeVerifier, err := generateCodeVerifier()
 	if err != nil {
-		return fmt.Errorf("could not generate PKCE verifier: %w", err)
+		return nil, fmt.Errorf("could not generate PKCE verifier: %w", err)
 	}
 	codeChallenge := computeCodeChallenge(codeVerifier)
 	state, err := generateState()
 	if err != nil {
-		return fmt.Errorf("could not generate state: %w", err)
+		return nil, fmt.Errorf("could not generate state: %w", err)
 	}
 
 	// 3. Build authorization URL and open browser.
@@ -68,7 +69,7 @@ func runLogin(cfg *LoginConfig) error {
 
 	tr, err := startCallbackServer(ctx, cfg.Port, state, codeVerifier, discovery.TokenEndpoint, cfg.ClientID)
 	if err != nil {
-		return fmt.Errorf("login failed: %w", err)
+		return nil, fmt.Errorf("login failed: %w", err)
 	}
 
 	// 5. Store tokens.
@@ -80,10 +81,21 @@ func runLogin(cfg *LoginConfig) error {
 		TokenEndpoint: discovery.TokenEndpoint,
 	}
 	if err := SaveTokenStore(ts); err != nil {
-		return fmt.Errorf("could not save tokens: %w", err)
+		return nil, fmt.Errorf("could not save tokens: %w", err)
 	}
 
-	// 6. Update ~/.claude/settings.json.
+	return tr, nil
+}
+
+// runLogin executes the full OIDC PKCE login flow and updates ~/.claude/settings.json.
+// Called only by the `login` command — not the helper.
+func runLogin(cfg *LoginConfig) error {
+	tr, err := fetchTokens(cfg)
+	if err != nil {
+		return err
+	}
+
+	// Update ~/.claude/settings.json.
 	helperPath, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("could not determine binary path: %w", err)
@@ -166,7 +178,7 @@ func collectConfig(args []string) (*LoginConfig, error) {
 	var issuer, clientID, gatewayURL string
 	var port int
 	fs.StringVar(&issuer, "issuer", "", "OIDC issuer URL")
-	fs.StringVar(&clientID, "client-id", "", "OIDC client ID")
+	fs.StringVar(&clientID, "client-id", "crd-llm-gateway", "OIDC client ID")
 	fs.StringVar(&gatewayURL, "gateway-url", "", "LiteLLM gateway URL")
 	fs.IntVar(&port, "port", 9876, "Local redirect port")
 	if err := fs.Parse(args); err != nil {

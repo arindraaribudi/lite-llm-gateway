@@ -63,3 +63,7 @@ gateway-auth/dist/
 gateway-auth/gateway-auth
 gateway-auth/coverage.*
 gateway-auth/*.out
+
+.tok
+.claude
+test_token.txt

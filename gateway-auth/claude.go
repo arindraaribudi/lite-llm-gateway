@@ -59,7 +59,7 @@ func MergeGatewayConfig(settings ClaudeSettings, helperPath, gatewayURL string, 
 	env["GATEWAY_ISSUER_URL"] = issuerURL
 	env["GATEWAY_CLIENT_ID"] = clientID
 	env["GATEWAY_REDIRECT_PORT"] = fmt.Sprintf("%d", port)
-	env["GATEWAY_TOKEN_TYPE"] = "access_token"
+	env["GATEWAY_TOKEN_TYPE"] = "id_token"
 	settings["env"] = env
 
 	return settings

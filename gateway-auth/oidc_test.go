@@ -122,7 +122,7 @@ func TestExchangeCode(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	tr, err := exchangeCode(srv.URL, "test-client", "auth-code-123", "http://localhost:9876/callback", "my-verifier")
+	tr, err := exchangeCode(srv.URL, "crd-llm-gateway", "auth-code-123", "http://localhost:9876/callback", "my-verifier")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestRefreshTokenGrant(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	tr, err := refreshTokenGrant(srv.URL, "test-client", "rt-old")
+	tr, err := refreshTokenGrant(srv.URL, "crd-llm-gateway", "rt-old")
 	if err != nil {
 		t.Fatal(err)
 	}

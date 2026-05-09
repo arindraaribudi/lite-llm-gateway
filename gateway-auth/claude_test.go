@@ -86,7 +86,7 @@ func TestMergeGatewayConfigPreservesExistingKeys(t *testing.T) {
 	if env["GATEWAY_REDIRECT_PORT"] != "9876" {
 		t.Errorf("GATEWAY_REDIRECT_PORT: got %v", env["GATEWAY_REDIRECT_PORT"])
 	}
-	if env["GATEWAY_TOKEN_TYPE"] != "access_token" {
+	if env["GATEWAY_TOKEN_TYPE"] != "id_token" {
 		t.Errorf("GATEWAY_TOKEN_TYPE: got %v", env["GATEWAY_TOKEN_TYPE"])
 	}
 }

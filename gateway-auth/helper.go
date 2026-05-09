@@ -112,7 +112,8 @@ func loginFromEnv() error {
 		GatewayURL: gatewayURL,
 		Port:       port,
 	}
-	return runLogin(cfg)
+	_, err := fetchTokens(cfg)
+	return err
 }
 
 // appendErrorLog appends a timestamped error line to ~/.config/gateway-auth/error.log.

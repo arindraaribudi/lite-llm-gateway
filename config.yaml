@@ -1,35 +1,30 @@
+rate_limits:
+  admin: 600
+  default-roles-master: 120
+  offline_access: 60
+
 models:
-  - model_name: gpt-4o
+  - model_name: claude-sonnet-4-6
     litellm_params:
-      model: openai/gpt-4o
-      api_key: env/OPENAI_API_KEY
+      model: bedrock/converse/eu.anthropic.claude-sonnet-4-6
+      aws_region_name: eu-central-1
+      cache_control_injection_points:
+        - location: message
+          role: system
 
-  - model_name: claude-3-5-sonnet
+  - model_name: claude-haiku-4-5-20251001
     litellm_params:
-      model: anthropic/claude-3-5-sonnet-20241022
-      api_key: env/ANTHROPIC_API_KEY
+      model: bedrock/converse/eu.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: eu-central-1
+      cache_control_injection_points:
+        - location: message
+          role: system
 
-  - model_name: llama3
+  - model_name: claude-opus-4-6
+    allowed_roles: [admin]
     litellm_params:
-      model: ollama/llama3
-      api_base: http://ollama:11434
-
-  - model_name: mistral
-    litellm_params:
-      model: ollama/mistral
-      api_base: http://ollama:11434
-
-  - model_name: neural-chat
-    litellm_params:
-      model: ollama/neural-chat
-      api_base: http://ollama:11434
-
-  - model_name: dolphin-mixtral
-    litellm_params:
-      model: ollama/dolphin-mixtral
-      api_base: http://ollama:11434
-
-  - model_name: default
-    litellm_params:
-      model: openai/gpt-4o
-      api_key: env/OPENAI_API_KEY
+      model: bedrock/converse/eu.anthropic.claude-opus-4-7
+      aws_region_name: eu-central-1
+      cache_control_injection_points:
+        - location: message
+          role: system

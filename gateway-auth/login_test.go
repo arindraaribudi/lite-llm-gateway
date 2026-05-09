@@ -36,7 +36,7 @@ func TestCallbackServerSuccess(t *testing.T) {
 	errCh := make(chan error, 1)
 
 	go func() {
-		tr, err := startCallbackServer(ctx, port, state, "verifier-xyz", tokenSrv.URL, "test-client")
+		tr, err := startCallbackServer(ctx, port, state, "verifier-xyz", tokenSrv.URL, "crd-llm-gateway")
 		if err != nil {
 			errCh <- err
 		} else {

@@ -29,7 +29,7 @@ func captureStdout(fn func()) string {
 
 func TestHelperValidToken(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_TOKEN_TYPE", "access_token")
 
 	ts := &TokenStore{
@@ -58,7 +58,7 @@ func TestHelperValidToken(t *testing.T) {
 
 func TestHelperIDToken(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_TOKEN_TYPE", "id_token")
 
 	ts := &TokenStore{
@@ -78,7 +78,7 @@ func TestHelperIDToken(t *testing.T) {
 
 func TestHelperExpiredTokenRefreshes(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_TOKEN_TYPE", "access_token")
 
 	// Mock token endpoint that returns a new token
@@ -122,7 +122,7 @@ func TestHelperExpiredTokenRefreshes(t *testing.T) {
 func TestHelperMissingStore(t *testing.T) {
 	// No token store and no OIDC env vars → auto-login fails → config error.
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_ISSUER_URL", "")
 	t.Setenv("ANTHROPIC_BASE_URL", "")
 
@@ -154,7 +154,7 @@ func TestHelperMissingClientID(t *testing.T) {
 func TestHelperRefreshFails(t *testing.T) {
 	// Refresh fails and no OIDC env vars → auto-login fails → error.
 	t.Setenv("GATEWAY_AUTH_HOME", t.TempDir())
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_ISSUER_URL", "")
 	t.Setenv("ANTHROPIC_BASE_URL", "")
 
@@ -183,7 +183,7 @@ func TestHelperRefreshFails(t *testing.T) {
 func TestLoginFromEnvMissingConfig(t *testing.T) {
 	t.Setenv("GATEWAY_ISSUER_URL", "")
 	t.Setenv("ANTHROPIC_BASE_URL", "")
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 
 	err := loginFromEnv()
 	if err == nil {
@@ -198,7 +198,7 @@ func TestHelperAutoLoginOnMissingStore(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GATEWAY_AUTH_HOME", dir)
 	t.Setenv("CLAUDE_HOME", dir)
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 	t.Setenv("GATEWAY_TOKEN_TYPE", "access_token")
 	const callbackPort = 29876
 	t.Setenv("GATEWAY_REDIRECT_PORT", fmt.Sprintf("%d", callbackPort))
@@ -260,7 +260,7 @@ func TestHelperAutoLoginOnMissingStore(t *testing.T) {
 func TestHelperErrorLog(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GATEWAY_AUTH_HOME", dir)
-	t.Setenv("GATEWAY_CLIENT_ID", "test-client")
+	t.Setenv("GATEWAY_CLIENT_ID", "crd-llm-gateway")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid_grant"}`, 400)
